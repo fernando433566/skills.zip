@@ -1,0 +1,9 @@
+# Skills.zip external collections
+# Skill folders that live OUTSIDE Skills.zip but should be searchable from it.
+# One per line:  Label=/path/to/folder/with/skills   (~ is expanded, # starts a comment)
+#
+# import_package.py adds entries here automatically for pi packages.
+# Example (the skills of the "Everything Claude Code" pi package, after running
+#   python3 -I import_package.py "git:github.com/affaan-m/ECC"):
+#
+# ECC=~/.pi/agent/git/github.com/affaan-m/ECC/skills
