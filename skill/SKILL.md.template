@@ -60,6 +60,7 @@ When the user asks to move or transfer skills that are currently loaded at start
   ```
 
   It keeps the package installed with its extensions and slash commands, turns off only its skills (`"skills": []` in settings.json, with a backup) and registers them in Skills.zip. `--revert` undoes it.
+- **Skills that belong to an extension stay loaded.** If a package ships an extension, its skills usually teach the model how to use that extension's tools and commands, so `import_package.py` refuses it and shows what the extension registers. Only re-run with `--allow-extension` if the user, after seeing that output, confirms the extension does not depend on those skills. Never work around this by moving or copying the files.
 - Tell the user to run `/reload` afterwards. List what will be moved and get the user's OK before running the real command.
 
 ## Notes

@@ -5,9 +5,15 @@ The package stays installed and keeps its extensions, prompts (slash commands) a
 Only its skills stop being loaded at startup: they are registered as an external
 collection in external.conf and found on demand with search.py.
 
+Packages that ship an EXTENSION are refused by default: an extension's skills usually
+document the extension's own tools and commands, and the model needs them loaded to use
+them. Use --allow-extension only after the user confirms the extension does not depend on
+the package's skills (for example, it only adds hooks or a diagnostic command).
+
 Usage:
   python3 -I import_package.py SOURCE            # SOURCE exactly as it appears in settings.json "packages"
   python3 -I import_package.py SOURCE --dry-run
+  python3 -I import_package.py SOURCE --allow-extension
   python3 -I import_package.py SOURCE --revert   # load the package skills at startup again
   python3 -I import_package.py --list            # list installed packages
 
@@ -22,6 +28,7 @@ EXTERNAL = os.path.join(VAULT, "external.conf")
 
 
 def die(msg, code=1):
+    sys.stdout.flush()
     print(msg, file=sys.stderr)
     sys.exit(code)
 
@@ -73,6 +80,51 @@ def package_skill_dirs(pdir):
     return dirs, notes
 
 
+CODE_EXT = (".ts", ".js", ".mjs", ".cjs", ".mts", ".cts")
+
+
+def package_extension_files(pdir):
+    """Extension source files declared by the package (package.json "pi".extensions, or extensions/)."""
+    declared = None
+    pj = os.path.join(pdir, "package.json")
+    if os.path.isfile(pj):
+        try:
+            with open(pj, encoding="utf-8") as f:
+                declared = (json.load(f).get("pi") or {}).get("extensions")
+        except Exception:
+            declared = None
+    if declared is None:
+        declared = ["extensions"] if os.path.isdir(os.path.join(pdir, "extensions")) else []
+    files = []
+    for d in declared:
+        if any(ch in d for ch in "*?[!"):
+            d = re.split(r"[*?\[!]", d)[0] or "."
+        p = os.path.normpath(os.path.join(pdir, d))
+        if os.path.isfile(p):
+            files.append(p)
+        elif os.path.isdir(p):
+            for root, dirs, fs in os.walk(p):
+                dirs[:] = [x for x in dirs if x != "node_modules"]
+                files += [os.path.join(root, x) for x in fs if x.endswith(CODE_EXT)]
+    return sorted(set(files))
+
+
+def extension_registrations(files):
+    """Names of the tools and commands an extension registers (best effort, for information)."""
+    tools, cmds = set(), set()
+    for f in files:
+        try:
+            src = open(f, encoding="utf-8", errors="replace").read()
+        except Exception:
+            continue
+        cmds.update(re.findall(r"registerCommand\(\s*[\"'`]([\w:.-]+)", src))
+        for m in re.finditer(r"registerTool\(", src):
+            n = re.search(r"name\s*:\s*[\"'`]([\w.-]+)", src[m.end():m.end() + 400])
+            if n:
+                tools.add(n.group(1))
+    return sorted(tools), sorted(cmds)
+
+
 def read_external():
     if not os.path.isfile(EXTERNAL):
         return []
@@ -95,7 +147,8 @@ def main():
     args = sys.argv[1:]
     dry = "--dry-run" in args
     revert = "--revert" in args
-    args = [a for a in args if a not in ("--dry-run", "--revert")]
+    allow_ext = "--allow-extension" in args
+    args = [a for a in args if a not in ("--dry-run", "--revert", "--allow-extension")]
     if not os.path.isfile(SETTINGS):
         die(f"pi settings not found: {SETTINGS} (set PI_SETTINGS)")
     with open(SETTINGS, encoding="utf-8") as f:
@@ -106,8 +159,16 @@ def main():
         print("Installed pi packages (settings.json):")
         for e in pkgs:
             src = entry_source(e)
-            skills_off = isinstance(e, dict) and e.get("skills") == []
-            print(f"  {src}{'   [skills in Skills.zip]' if skills_off else ''}")
+            pdir = package_dir(src)
+            tags = []
+            if isinstance(e, dict) and e.get("skills") == []:
+                tags.append("skills in Skills.zip")
+            if os.path.isdir(pdir):
+                n = sum(1 for d in package_skill_dirs(pdir)[0] for _, _, fs in os.walk(d) if "SKILL.md" in fs)
+                tags.append(f"{n} skills")
+                if package_extension_files(pdir):
+                    tags.append("has extension")
+            print(f"  {src}" + (f"   [{', '.join(tags)}]" if tags else ""))
         return 0 if args else 1
 
     source = args[0]
@@ -154,6 +215,20 @@ def main():
     if not dirs:
         die("This package declares no skills; nothing to do.")
     count = sum(1 for d in dirs for _, _, fs in os.walk(d) if "SKILL.md" in fs)
+
+    ext_files = package_extension_files(pdir)
+    if ext_files:
+        tools, cmds = extension_registrations(ext_files)
+        print(f"This package ships an extension ({len(ext_files)} file(s)).")
+        if tools:
+            print("  tools it registers:    " + ", ".join(tools))
+        if cmds:
+            print("  commands it registers: /" + ", /".join(cmds))
+        if not allow_ext:
+            die("Not imported: skills that belong to an extension must stay loaded, because they usually\n"
+                "teach the model how to use that extension's tools and commands. If the user confirms the\n"
+                "extension does not depend on these skills, re-run with --allow-extension.")
+        print("  --allow-extension given: importing anyway.")
 
     new_lines = [marker] + [f"{label if len(dirs) == 1 else label + '-' + os.path.basename(d)}={d}" for d in dirs]
     print(f"Package: {source}\n  files: {pdir}\n  skills: {count} in {len(dirs)} folder(s)")

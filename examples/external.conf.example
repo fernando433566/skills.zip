@@ -3,7 +3,9 @@
 # One per line:  Label=/path/to/folder/with/skills   (~ is expanded, # starts a comment)
 #
 # import_package.py adds entries here automatically for pi packages.
-# Example (the skills of the "Everything Claude Code" pi package, after running
-#   python3 -I import_package.py "git:github.com/affaan-m/ECC"):
+# Example: the skills of the "Everything Claude Code" pi package. ECC ships an extension
+# (hooks and an /ecc-doctor command) that does not use its skills, so it needs the
+# explicit confirmation:
+#   python3 -I import_package.py "git:github.com/affaan-m/ECC" --allow-extension
 #
 # ECC=~/.pi/agent/git/github.com/affaan-m/ECC/skills

@@ -102,7 +102,9 @@ python3 -I ~/skills-zip/import_package.py "git:github.com/owner/repo" --dry-run
 python3 -I ~/skills-zip/import_package.py "git:github.com/owner/repo"
 ```
 
-Esto reescribe la entrada de ese package en `settings.json` con la forma objeto y `"skills": []`, que [pi documenta](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md) como "no cargar ese tipo": el package conserva sus extensions, prompts (comandos `/`) y themes, y solo dejan de cargarse sus skills. Las carpetas de skills del package se añaden a `external.conf`, así que se pueden seguir buscando desde Skills.zip. Se hace copia de seguridad de `settings.json`; `--revert` lo deshace.
+**Las skills que pertenecen a una extensión no pueden ir a Skills.zip.** Cuando un package trae una extensión, sus skills suelen ser el manual de las herramientas y comandos de esa extensión (por ejemplo, una skill `scheduled-tasks` que explica las tools `scheduled_tasks` de la extensión). Si no se cargan, la extensión sigue ahí, pero el modelo ya no sabe cuándo ni cómo usarla. Esa dependencia no se puede detectar de forma fiable mirando el código, así que `import_package.py` **se niega con los packages que traen extensión** y muestra las herramientas y comandos que registra. Si tienes claro que la extensión no necesita sus skills (por ejemplo, solo añade hooks o un comando de diagnóstico), confírmalo con `--allow-extension`. `add_skill.sh --move` también se niega a mover skills de dentro de la carpeta de un package.
+
+Para packages sin extensión (o confirmados con `--allow-extension`), esto reescribe la entrada de ese package en `settings.json` con la forma objeto y `"skills": []`, que [pi documenta](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md) como "no cargar ese tipo": el package conserva sus extensions, prompts (comandos `/`) y themes, y solo dejan de cargarse sus skills. Las carpetas de skills del package se añaden a `external.conf`, así que se pueden seguir buscando desde Skills.zip. Se hace copia de seguridad de `settings.json`; `--revert` lo deshace.
 
 Haz `/reload` en pi después de mover skills.
 
@@ -135,6 +137,7 @@ bash ~/skills-zip/regen.sh        # regenera CATALOG.md (los scripts ya lo hacen
 - **Cuidado con el YAML:** pi interpreta el frontmatter de forma estricta. Una `description` sin comillas que contenga `: ` falla con "Nested mappings are not allowed in compact mappings". Pon la descripción entre comillas.
 - pi avisa de las descripciones de más de 1024 caracteres. Dentro de Skills.zip ya no importa (no se cargan al arrancar), y el índice las recorta.
 - Si tu `AGENTS.md` limita dónde puede escribir el agente, el bloque que añade `--agents-md` incluye la excepción necesaria para Skills.zip.
+- Las skills que pertenecen a una extensión se quedan cargadas: ver [Pasar a Skills.zip las skills que ya tienes](#pasar-a-skillszip-las-skills-que-ya-tienes).
 - `npx skills update` puede reinstalar en `~/.agents/skills` una skill que hayas sacado de ahí, si la instalaste con `npx skills`.
 
 ## Desinstalar

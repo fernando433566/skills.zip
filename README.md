@@ -102,7 +102,9 @@ python3 -I ~/skills-zip/import_package.py "git:github.com/owner/repo" --dry-run
 python3 -I ~/skills-zip/import_package.py "git:github.com/owner/repo"
 ```
 
-This rewrites that package entry in `settings.json` to the object form with `"skills": []`, which [pi documents](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md) as "load none of that type": the package keeps its extensions, prompts (slash commands) and themes, and only its skills stop loading. The package's skill folders are added to `external.conf`, so they are still searchable from Skills.zip. A backup of `settings.json` is made; `--revert` undoes it.
+**Skills that belong to an extension cannot go into Skills.zip.** When a package ships an extension, its skills are usually the manual for that extension's tools and commands (for example, a `scheduled-tasks` skill that explains the extension's `scheduled_tasks` tools). If they are not loaded, the extension is still there but the model no longer knows when or how to use it. That dependency cannot be detected reliably from the code, so `import_package.py` **refuses packages that ship an extension** and prints the tools and commands the extension registers. If you are sure the extension does not need its skills (for example, it only adds hooks or a diagnostic command), confirm it with `--allow-extension`. `add_skill.sh --move` also refuses to move skills out of a package folder.
+
+For packages without an extension (or confirmed with `--allow-extension`), this rewrites that package entry in `settings.json` to the object form with `"skills": []`, which [pi documents](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md) as "load none of that type": the package keeps its extensions, prompts (slash commands) and themes, and only its skills stop loading. The package's skill folders are added to `external.conf`, so they are still searchable from Skills.zip. A backup of `settings.json` is made; `--revert` undoes it.
 
 Run `/reload` in pi after moving skills.
 
@@ -135,6 +137,7 @@ bash ~/skills-zip/regen.sh        # rebuild CATALOG.md (done automatically by th
 - **YAML gotcha:** pi parses frontmatter strictly. An unquoted `description` that contains `: ` fails with "Nested mappings are not allowed in compact mappings". Put the description in quotes.
 - pi warns about descriptions longer than 1024 characters. Inside Skills.zip that no longer matters (they are not loaded at startup), and the index truncates them.
 - If your `AGENTS.md` restricts where the agent may write, the block added by `--agents-md` includes the exception needed for Skills.zip.
+- Skills that belong to an extension stay loaded: see [Move skills you already have](#move-skills-you-already-have).
 - `npx skills update` may reinstall in `~/.agents/skills` a skill you moved out, if it was installed with `npx skills`.
 
 ## Uninstall

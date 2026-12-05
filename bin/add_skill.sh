@@ -60,6 +60,15 @@ if [ -e "$SRC_ARG" ]; then
   case "$SRC/" in
     "$VAULT"/*) echo "SOURCE is already inside Skills.zip ($VAULT)." >&2; exit 1 ;;
   esac
+  PI_AGENT_DIR="${PI_AGENT_DIR:-$HOME/.pi/agent}"
+  if [ "$MOVE" -eq 1 ]; then
+    case "$SRC/" in
+      "$PI_AGENT_DIR"/git/*|"$PI_AGENT_DIR"/npm/*|*/node_modules/*)
+        echo "Refusing --move: SOURCE belongs to a pi package. Updating the package would bring the skills back," >&2
+        echo "and if the package ships an extension its skills must stay loaded. Use import_package.py instead." >&2
+        exit 1 ;;
+    esac
+  fi
 else
   [ "$MOVE" -eq 1 ] && { echo "--move only works with a local SOURCE." >&2; exit 1; }
   s="$SRC_ARG"
